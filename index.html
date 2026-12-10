@@ -34,14 +34,22 @@ body.menu #joy,body.menu #e,body.menu #bBal,body.menu #bPush,body.menu #bBlock,b
 <div id="joy"><div id="knob"></div></div>
 <button id="bPush">Толчок</button><button id="bBal">Балалайка</button><button id="bBlock">Блок</button><button id="e">Действие</button>
 </div>
-<script>(function(){var P=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
+<script>(function(){if(!/PlayStation|[?&#](lite|ps4)/i.test(navigator.userAgent+location.href))return;
+var P=CanvasRenderingContext2D.prototype;
+['shadowBlur','filter'].forEach(function(n){try{Object.defineProperty(P,n,{configurable:true,get:function(){return n==='filter'?'none':0},set:function(){}})}catch(e){}});
+function alpha(x){if(x==='transparent')return 0;var m=/(?:rgba|hsla)\(.*,\s*([\d.]+)\s*\)/.exec(x);if(m)return +m[1];m=/^#(?:[0-9a-f]{6}([0-9a-f]{2})|[0-9a-f]{3}([0-9a-f]))$/i.exec(x);return m?parseInt(m[1]||m[2]+m[2],16)/255:1}
+function flat(){var c=null,a=2;return{addColorStop:function(o,col){var k=alpha(col);if(k<a){a=k;c=col}},get c(){return c}}}
+P.createLinearGradient=P.createRadialGradient=flat;
+['fillStyle','strokeStyle'].forEach(function(n){var d=Object.getOwnPropertyDescriptor(P,n);if(d&&d.set)Object.defineProperty(P,n,{configurable:true,get:d.get,set:function(v){if(v&&v.addColorStop&&'c' in v)v=v.c||'rgba(0,0,0,0)';d.set.call(this,v)}})});
+})();</script><script>(function(){var P=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
 if(P&&!P.roundRect)P.roundRect=function(x,y,w,h,r){r=Math.max(0,Math.min(Array.isArray(r)?r[0]:r||0,w/2,h/2));this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};})();
 </script><script>const TOUCH = matchMedia("(pointer:coarse)").matches || "ontouchstart" in window;
 function mob(t) {
   return t.replace(/^E — /, "▶ ").replace("E или клик — дальше", "тап — дальше").replace("E или клик — закрыть", "тап — закрыть").replace(/нажми E/g, "нажми кнопку").replace(/жми E/g, "жми кнопку").replace(/E, чтобы/g, "кнопку, чтобы").replace("Пробел (или E) в зелёной зоне", "Жми «Держись!» в зелёной зоне").replace(/, E$/, "").replace(/Держи E — разминировать/, "Держи кнопку").replace("E — удар, ▼ блок, ▲ удар балалайкой", "Удар, Блок и Балалайка — кнопки справа").replace("Enter или клик", "тап");
 }
 const cv = document.getElementById("c"), g = cv.getContext("2d"), W = 800, H = 500;
-const DPR = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
+const LITE = /PlayStation|[?&#](lite|ps4)/i.test(navigator.userAgent + location.href);
+const DPR = LITE ? 0.5 : Math.max(2, Math.min(3, window.devicePixelRatio || 1));
 cv.width = W * DPR;
 cv.height = H * DPR;
 g.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -2221,6 +2229,7 @@ function stab() {
   }
 }
 function glow(x, y, r, c) {
+  if (LITE) return;
   const q = g.createRadialGradient(x, y, 0, x, y, r);
   q.addColorStop(0, c);
   q.addColorStop(1, "rgba(0,0,0,0)");
@@ -2228,6 +2237,7 @@ function glow(x, y, r, c) {
   g.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
 function light() {
+  if (LITE) return;
   if (scene === "intro" || scene === "jojo") return;
   if (scene === "shoot") {
     const v = g.createRadialGradient(400, 270, 220, 400, 270, 520);
@@ -8091,13 +8101,30 @@ bootMenu();
 function send(type,code){var e;try{e=new KeyboardEvent(type,{code:code,key:code,bubbles:true,cancelable:true})}catch(_){return}
  if(e.code!==code)Object.defineProperty(e,'code',{get:function(){return code}});window.dispatchEvent(e)}
 /* геймпад */
-var held={};
-function poll(){var pads=[],p=null,i;try{if(navigator.getGamepads)pads=navigator.getGamepads()}catch(_){return}for(i=0;i<pads.length;i++)if(pads[i]){p=pads[i];break}
- var now={};if(p){var b=function(n){return p.buttons[n]&&p.buttons[n].pressed},bt=typeof scene!=='undefined'&&scene==='battle'&&!menu;
-  if(b(14)||p.axes[0]<-.4)now.ArrowLeft=1;if(b(15)||p.axes[0]>.4)now.ArrowRight=1;if(b(12)||p.axes[1]<-.4)now.ArrowUp=1;if(b(13)||p.axes[1]>.4)now.ArrowDown=1;
-  var m=bt?{2:'Digit1',3:'Digit2',1:'Digit3',0:'KeyE'}:{0:'KeyE',1:'Escape',2:'Space',3:'KeyQ',4:'KeyH',5:'KeyS',6:'KeyR',7:'KeyW'};
+var held={},cx=0,cy=0,cur=null,told=false,click=false;
+function ptr(type,x,y,el){el=el||document.elementFromPoint(x,y);if(!el)return;var e=new MouseEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,button:0});
+ Object.defineProperty(e,'pointerType',{get:function(){return'mouse'}});Object.defineProperty(e,'pointerId',{get:function(){return 1}});el.dispatchEvent(e);return el}
+function tap(el,x,y){ptr('pointerdown',x,y,el);ptr('pointerup',x,y,el);ptr('click',x,y,el)}
+var downEl=null;
+function poll(){requestAnimationFrame(poll);var pads=[],p=null,i;try{if(navigator.getGamepads)pads=navigator.getGamepads()}catch(_){return}
+ for(i=0;i<pads.length;i++)if(pads[i]){p=pads[i];break}
+ var now={},c;
+ if(p){var b=function(n){return !!(p.buttons[n]&&p.buttons[n].pressed)},ax=function(n){var v=p.axes[n]||0;return Math.abs(v)>.25?v:0};
+  if(!told){told=true;if(typeof toast==='function')toast('Геймпад подключён')}
+  /* курсор: правый стик, R2 — щелчок */
+  if(ax(2)||ax(3)){if(!cur){cur=document.createElement('div');cur.style.cssText='position:fixed;width:16px;height:16px;margin:-8px;border:3px solid #fff;border-radius:50%;background:#e33;z-index:99999;pointer-events:none';document.body.appendChild(cur);cx=innerWidth/2;cy=innerHeight/2}
+   cx=Math.max(0,Math.min(innerWidth-1,cx+ax(2)*12));cy=Math.max(0,Math.min(innerHeight-1,cy+ax(3)*12));cur.style.left=cx+'px';cur.style.top=cy+'px';ptr('pointermove',cx,cy)}
+  if(b(7)&&!click&&cur)downEl=ptr('pointerdown',cx,cy);if(!b(7)&&click&&downEl){ptr('pointerup',cx,cy,downEl);ptr('click',cx,cy,downEl);downEl=null}click=b(7);
+  if(b(14)||ax(0)<-.4)now.ArrowLeft=1;if(b(15)||ax(0)>.4)now.ArrowRight=1;if(b(12)||ax(1)<-.4)now.ArrowUp=1;if(b(13)||ax(1)>.4)now.ArrowDown=1;
+  var inMenu=typeof menu!=='undefined'&&menu,sc=typeof scene!=='undefined'?scene:'',m;
+  var story=!inMenu&&(sc==='intro'||sc==='jojo'||(typeof flash!=='undefined'&&flash)||(typeof talk!=='undefined'&&talk>=0));
+  if(inMenu)m={0:'Enter',1:'Escape',2:'Delete',9:'Escape'};
+  else if(sc==='battle')m={2:'Digit1',3:'Digit2',1:'Digit3',9:'Escape'};
+  else m={0:story?'Tap':'KeyE',1:'Escape',9:'Escape',2:'Space',3:'KeyW',4:'KeyH',5:'KeyR',6:'KeyS',8:'KeyQ',17:'KeyQ'};
+  if(!inMenu&&sc==='end')m={0:'Again',1:'Leave',9:'Escape'};
   for(var n in m)if(b(+n))now[m[n]]=1}
- var c;for(c in now)if(!held[c])send('keydown',c);for(c in held)if(!now[c])send('keyup',c);held=now;requestAnimationFrame(poll)}
+ for(c in now)if(!held[c]){if(c==='Tap'){var cvs=document.getElementById('c'),r=cvs.getBoundingClientRect();tap(cvs,r.left+r.width/2,r.top+r.height/2)}else if(c==='Again')startBattle();else if(c==='Leave')leaveBattle();else send('keydown',c)}
+ for(c in held)if(!now[c])send('keyup',c);held=now}
 poll();
 /* старый браузер без pointer-событий: переводим мышь */
 if(!window.PointerEvent)[['mousedown','pointerdown'],['mouseup','pointerup'],['mousemove','pointermove'],['mouseout','pointerleave']].forEach(function(a){document.addEventListener(a[0],function(m){
